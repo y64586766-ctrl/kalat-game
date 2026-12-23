@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>የቃላት ጨዋታ</title>
+<meta name="claude:search" content="የአማርኛ ቃላት ጨዋታ። ተጫዋቹ የተዘበራረቁ ፊደሎችን በመንካት ቃል ይሠራል፤ ፍንጭ፣ ነጥብና ምርጥ ውጤት አለው። An Amharic word scramble game.">
+<style>
+:root{--bg:#fbf6ec;--fg:#23201a;--card:#fff;--line:#e3d8c3;--acc:#1f7a4d;--hot:#e0a100;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#151813;--fg:#f1ede3;--card:#232820;--line:#3a4235;--acc:#3fae75;--hot:#f0bb30;--bad:#e8695b}}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:'Noto Sans Ethiopic',system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:20px 16px}
+h1{margin:0 0 12px;font-size:1.7rem}
+.bar{display:flex;justify-content:space-between;font-size:.95rem}
+button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 16px;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0;min-height:60px}
+.t{width:54px;height:56px;padding:0;font-size:1.7rem}
+.slot{border-style:dashed}
+.t:disabled{opacity:.2}
+.go{background:var(--acc);border-color:var(--acc);color:#fff}
+#msg{min-height:28px;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>የቃላት ጨዋታ</h1>
+<div class="bar"><span id="num"></span><span id="score"></span><span id="best"></span></div>
+<p id="cat"></p>
+<div class="row" id="ans"></div>
+<div id="msg" aria-live="polite"></div>
+<div class="row" id="tiles"></div>
+<div class="row" id="ctl">
+<button id="hint">ፍንጭ</button><button id="clear">አጥፋ</button><button id="skip">ዝለል</button>
+</div>
+<button id="next" class="go" hidden>ቀጣይ</button>
+</main>
+<script>
+const W={"ምግብ":["እንጀራ","ክትፎ","ቲማቲም","ሽንኩርት","ሙዝ"],"እንስሳ":["አንበሳ","ዝንጀሮ","ዝሆን","ቀጭኔ","ዶሮ"],"ከተማ":["ጎንደር","ሐዋሳ","ላሊበላ","አክሱም","ባህርዳር"],"ዕቃ":["መጽሐፍ","ጠረጴዛ","መስኮት","እርሳስ","መኪና"],"ተፈጥሮ":["ጨረቃ","ተራራ","ደመና","ዝናብ","ፀሐይ"],"ሰው":["አስተማሪ","ገበሬ","ቤተሰብ","ጓደኛ","ሐኪም"]};
+const ALL=Object.entries(W).flatMap(([c,a])=>a.map(w=>[c,w]));
+const $=i=>document.getElementById(i);
+const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let best=0;try{best=+localStorage.best||0}catch(e){}
+let S;
+function fresh(){S={list:mix(ALL).slice(0,10),i:0,score:0};load()}
+function load(){const w=[...S.list[S.i][1]];let l;do l=mix(w);while(l.join('')===w.join(''));Object.assign(S,{letters:l,pick:[],hints:0,done:false,msg:''});draw()}
+function tile(ch,cls,fn,off){const b=document.createElement('button');b.className='t '+cls;b.textContent=ch;b.disabled=off;b.onclick=fn;return b}
+function draw(){
+ const over=S.i>=S.list.length;
+ $('ctl').hidden=over||S.done;$('next').hidden=!(over||S.done);
+ $('score').textContent='ነጥብ: '+S.score;$('best').textContent='ምርጥ: '+best;
+ $('num').textContent=Math.min(S.i+1,10)+'/10';
+ $('msg').textContent=S.msg;
+ $('next').textContent=over?'እንደገና ተጫወት':'ቀጣይ';
+ if(over){$('cat').textContent='ጨዋታው አልቋል!';$('msg').textContent='ውጤትዎ: '+S.score;$('ans').replaceChildren();$('tiles').replaceChildren();return}
+ const [c,w]=S.list[S.i],n=[...w].length;
+ $('cat').textContent='ምድብ: '+c;
+ $('ans').replaceChildren(...Array.from({length:n},(_,k)=>tile(S.pick[k]!=null?S.letters[S.pick[k]]:'','slot',()=>{if(!S.done&&k>=S.hints){S.pick.splice(k,1);S.msg='';draw()}},false)));
+ $('tiles').replaceChildren(...S.letters.map((ch,k)=>tile(ch,'',()=>add(k),S.done||S.pick.includes(k))));
+}
+function add(k){S.pick.push(k);S.msg='';check();draw()}
+function check(){
+ const w=S.list[S.i][1];
+ if(S.pick.length<[...w].length)return;
+ if(S.pick.map(k=>S.letters[k]).join('')===w){S.score+=Math.max(10-3*S.hints,1);S.done=true;S.msg='ትክክል! 🎉';
+  if(S.score>best){best=S.score;try{localStorage.best=best}catch(e){}}}
+ else S.msg='አልሆነም፣ እንደገና ይሞክሩ';
+}
+$('hint').onclick=()=>{const w=[...S.list[S.i][1]];S.hints=Math.min(S.hints+1,w.length);S.pick=[];for(let h=0;h<S.hints;h++)S.pick.push(S.letters.findIndex((c,k)=>c===w[h]&&!S.pick.includes(k)));S.msg='';check();draw()};
+$('clear').onclick=()=>{S.pick=S.pick.slice(0,S.hints);S.msg='';draw()};
+$('skip').onclick=()=>{S.done=true;S.msg='መልሱ: '+S.list[S.i][1];draw()};
+$('next').onclick=()=>{if(S.i>=S.list.length)return fresh();S.i++;if(S.i<S.list.length)load();else{S.done=false;S.msg='';draw()}};
+const start=d=>{if(d&&d.list){S=d;draw()}else fresh()};
+window.claude?.hot?.snapshot(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
