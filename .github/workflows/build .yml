@@ -1,0 +1,67 @@
+name: APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Build
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/kalat/game
+          cp index.html app/src/main/assets/
+          sed -i 's/የቃላት ጨዋታ/የቃላት መገጣጠም/g' app/src/main/assets/index.html
+          mkdir -p app/src/main/res/drawable-nodpi
+          echo 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAMAAABlApw1AAAAYFBMVEX////9/v37/Pz5+/r0+Pbt9PHo8e3j7unc6+TW5t7N4dfD28+71smz0sKoy7qcxLGQvaeGt59+spl3rpNsqIpjooNYnHpRmHRIkm4+jWY2iF8xhFsrgVcmf1MifE8fek0lWSAHAAAD7klEQVR42u3c13KrMBAGYNGM6R3R9f5vecicFMcSMbaxpZ35dRkmM/pQ213ATBBvDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADgs409b6o8S9JiIAYYijQKTjb7bnZJCtA6TGo1JcBZ7j/zJjqAxVIAWEVoBHwVIKG0BlwF4ExqF8psCeDSOge4NAgWsYMsl4aAGKC67r9DHeARA5Skd6G1FdeAiPoiTogB0mtASgyQXAMyYoDwGlAQA0gBXUkMIOc0lu165yjJKz4RAEzsj2YFaT0aClj6psjiwGe3mhWWo2mArkoDh+1vVszNAfRl4rH7W9QbAeDZmT3Y7Eo7YMwf7v1z2ys7qPvuvn46VXpSjwHXCah3T/yPUKgJVVcCfYAxVt/TMK+lP+b/swTVLtXoAvSqyW9H9cdB621M9fK4itHTAK6YPk4+bBTnPm/zEsj/5C5aAJ1i9QZf23ovXeJbmdraOh2AUREthN9RGpeuDZtXHq1cs4MTFsZOP8GNtIitr2kyHnYUPAe4cSOL7aKKXHT83KHeC4jkbvgXazHb3uxdIwC94hHAZdIrHRDx15VZMXTF+wHljfMo2KxJNGYs4uTGZuhtzZJZEU1Y4/sBiuPImX8uz1sPmCZV8BFpOIkVh3B8uUTU82sulQEpfz9A9RjvMqJpFPOrrxN15J1piEZVpxHLl+3aOvM304Z4EWaMwHoS53ycl7Fr22B/QpYtWjKygB3TQq4pqS+O6L2dtNrKKpP/bO/9tJ50FrY674k7H2T1oL022j+yDGw/yko+m1GdXsp7plGSFTUfFiFMKq8vbao0WO4b3hY6qrA1fBSjw7Pn2pblrOX/tKi7uTso69X2fECKJKyZFiA/qvimCxAekzNqA8j5ZkcLIGX0oSAF6KUCbksKMAV/5WrmA6bwj4IdAYAcInmdoAOYS/dt/X8BYKr87YK7GYAhPTuuH4Rxkq0hz+/IjqeKvD2dhUmA4VdZxzonJV8X6DyurxfEqqqD3wphFCC9K3tx81kYBjjd0/1sFMI0wP482Mtf3f2HAPHOzDeqFyFMBLR7pk5cjUKY+hXTjTT+FOXtIoS5n2Et6gqtewqiJKvaQQjDvyNrDi2PawCoa1k1GUClfvNtpAIY1cdAJKgANgKJlgqgt8wagLsBmXoL7ckAEvaWDwxfB1A+VcoFHcAkvyFnFYLSF93j9STyGkHsk/Rfae/rM5ZXVCWWNo98x/bWDwBmIfCrBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMCO9g8zZgtar0O75gAAAABJRU5ErkJggg==' | base64 -d > app/src/main/res/drawable-nodpi/icon.png
+          cat > settings.gradle <<'E'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          E
+          cat > app/build.gradle <<'E'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+            namespace 'com.kalat.game'
+            compileSdk 34
+            defaultConfig { applicationId 'com.kalat.game'; minSdk 24; targetSdk 34; versionCode ${{ github.run_number }}; versionName '1.0' }
+          }
+          E
+          cat > app/src/main/AndroidManifest.xml <<'E'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="የቃላት መገጣጠም" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          E
+          cat > app/src/main/java/com/kalat/game/MainActivity.java <<'E'
+          package com.kalat.game;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              WebView w = new WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              w.loadUrl("file:///android_asset/index.html");
+              setContentView(w);
+            }
+          }
+          E
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk kalat-game.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" kalat-game.apk --title "APK ${{ github.run_number }}" --notes ""
